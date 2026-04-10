@@ -168,3 +168,80 @@ def generate_priority_md(candidates: list, output_path: Path) -> None:
             "",
         ]
     output_path.write_text("\n".join(lines), encoding="utf-8")
+
+
+def extract_parts(raw_message: bytes) -> tuple:
+    """
+    Parse a raw email message.
+    Returns (body_text, [(filename, data), ...]) for attachments.
+    """
+    msg = email.message_from_bytes(raw_message)
+    body = ""
+    attachments = []
+
+    for part in msg.walk():
+        content_disposition = part.get("Content-Disposition", "")
+        content_type = part.get_content_type()
+
+        if part.get_filename():
+            # It's an attachment
+            filename = part.get_filename()
+            data = part.get_payload(decode=True)
+            if data:
+                attachments.append((filename, data))
+        elif content_type == "text/plain" and "attachment" not in content_disposition:
+            payload = part.get_payload(decode=True)
+            if payload:
+                charset = part.get_content_charset() or "utf-8"
+                body += payload.decode(charset, errors="replace")
+
+    return body.strip(), attachments
+
+
+def fetch_new_emails(gmail_user: str, app_password: str, processed_uids: set) -> list:
+    """
+    Connect to Gmail IMAP, fetch emails with subject SUBJECT_FILTER
+    that haven't been processed yet.
+    Returns list of dicts: {uid, sender_name, sender_email, body, attachments}
+    """
+    results = []
+
+    with imapclient.IMAPClient(GMAIL_IMAP, ssl=True) as client:
+        client.login(gmail_user, app_password)
+        client.select_folder("INBOX", readonly=True)
+
+        uids = client.search(["SUBJECT", SUBJECT_FILTER])
+
+        new_uids = [uid for uid in uids if uid not in processed_uids]
+        if not new_uids:
+            return results
+
+        messages = client.fetch(new_uids, ["RFC822", "ENVELOPE"])
+
+        for uid, data in messages.items():
+            raw = data[b"RFC822"]
+            envelope = data[b"ENVELOPE"]
+
+            # Extract sender name and email
+            if envelope.from_:
+                sender = envelope.from_[0]
+                sender_email = f"{sender.mailbox.decode()}@{sender.host.decode()}"
+                if sender.name:
+                    sender_name = sender.name.decode(errors="replace").strip('"')
+                else:
+                    sender_name = sender_email
+            else:
+                sender_name = f"Unknown-{uid}"
+                sender_email = ""
+
+            body, attachments = extract_parts(raw)
+
+            results.append({
+                "uid": uid,
+                "sender_name": sender_name,
+                "sender_email": sender_email,
+                "body": body,
+                "attachments": attachments,
+            })
+
+    return results
