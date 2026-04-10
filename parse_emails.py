@@ -245,3 +245,51 @@ def fetch_new_emails(gmail_user: str, app_password: str, processed_uids: set) ->
             })
 
     return results
+
+
+def main():
+    gmail_user = os.getenv("GMAIL_USER")
+    app_password = os.getenv("GMAIL_APP_PASSWORD")
+
+    if not gmail_user or not app_password:
+        print("ERROR: GMAIL_USER and GMAIL_APP_PASSWORD must be set in .env")
+        raise SystemExit(1)
+
+    processed_uids = load_processed_uids(PROCESSED_FILE)
+    print(f"Already processed: {len(processed_uids)} emails")
+
+    print("Connecting to Gmail...")
+    try:
+        new_emails = fetch_new_emails(gmail_user, app_password, processed_uids)
+    except Exception as e:
+        print(f"ERROR: Failed to connect to Gmail IMAP: {e}")
+        raise SystemExit(1)
+
+    print(f"Found {len(new_emails)} new email(s) to process")
+
+    for item in new_emails:
+        name = item["sender_name"]
+        print(f"  Processing: {name}")
+
+        folder = create_candidate_folder(BASE_DIR, name)
+        save_email_body(folder, item["body"])
+
+        for filename, data in item["attachments"]:
+            print(f"    Saving attachment: {filename}")
+            try:
+                save_attachment(folder, filename, data)
+            except Exception as e:
+                print(f"    WARNING: Could not save {filename}: {e}")
+
+        processed_uids.add(item["uid"])
+
+    save_processed_uids(PROCESSED_FILE, processed_uids)
+
+    print("Generating priority.md...")
+    candidates = load_all_candidates(BASE_DIR)
+    generate_priority_md(candidates, PRIORITY_FILE)
+    print(f"Done. {len(candidates)} candidate(s) ranked in priority.md")
+
+
+if __name__ == "__main__":
+    main()
