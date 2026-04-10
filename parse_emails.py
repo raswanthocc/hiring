@@ -120,3 +120,51 @@ def save_processed_uids(filepath: Path, uids: set) -> None:
     """Persist the full set of processed UIDs to JSON file."""
     with open(filepath, "w") as f:
         json.dump({"uids": sorted(uids)}, f, indent=2)
+
+
+def load_all_candidates(base_dir: Path) -> list:
+    """
+    Load all candidates from their folders.
+    Each candidate folder must have email_body.txt.
+    Returns list of dicts: {name, body, score, signals}
+    """
+    candidates = []
+    for folder in sorted(base_dir.iterdir()):
+        if not folder.is_dir():
+            continue
+        body_file = folder / "email_body.txt"
+        if not body_file.exists():
+            continue
+        body = body_file.read_text(encoding="utf-8")
+        result = score_candidate(body)
+        candidates.append({
+            "name": folder.name,
+            "body": body,
+            "score": result["total"],
+            "signals": result["signals"],
+        })
+    return sorted(candidates, key=lambda c: c["score"], reverse=True)
+
+
+def generate_priority_md(candidates: list, output_path: Path) -> None:
+    """Write ranked candidate list to priority.md."""
+    now = datetime.datetime.now().strftime("%Y-%m-%d %H:%M")
+    lines = [
+        "# Candidate Priority — AI Engineering Intern",
+        f"Last updated: {now}",
+        "",
+    ]
+    for rank, candidate in enumerate(candidates, start=1):
+        signals_str = ", ".join(candidate["signals"]) if candidate["signals"] else "None detected"
+        lines += [
+            "---",
+            "",
+            f"## Rank {rank} — {candidate['name']} (Score: {candidate['score']}/100)",
+            f"**Matched signals:** {signals_str}",
+            "",
+            "**Email:**",
+            "",
+            candidate["body"].strip(),
+            "",
+        ]
+    output_path.write_text("\n".join(lines), encoding="utf-8")

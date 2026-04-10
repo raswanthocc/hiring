@@ -44,3 +44,21 @@ def test_github_copilot_scores_once():
     # Should NOT double-count into ChatGPT category
     assert "Claude/Codex usage" in result["signals"]
     assert "ChatGPT/general AI tool usage" not in result["signals"]
+
+
+def test_generate_priority_md():
+    import tempfile
+    from pathlib import Path
+    from parse_emails import generate_priority_md
+
+    candidates = [
+        {"name": "Alice", "score": 80, "signals": ["Python/JavaScript fundamentals"], "body": "I love Python."},
+        {"name": "Bob", "score": 40, "signals": ["ChatGPT/general AI tool usage"], "body": "I use ChatGPT."},
+    ]
+    with tempfile.TemporaryDirectory() as tmpdir:
+        output = Path(tmpdir) / "priority.md"
+        generate_priority_md(candidates, output)
+        content = output.read_text()
+        assert "Rank 1 — Alice" in content
+        assert "Rank 2 — Bob" in content
+        assert "80/100" in content
