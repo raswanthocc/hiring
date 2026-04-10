@@ -105,3 +105,18 @@ def save_attachment(folder: Path, filename: str, data: bytes) -> None:
     """Save an attachment to the candidate folder."""
     target = folder / filename
     target.write_bytes(data)
+
+
+def load_processed_uids(filepath: Path) -> set:
+    """Load previously processed UIDs from JSON file. Returns empty set if file missing."""
+    if not filepath.exists():
+        return set()
+    with open(filepath, "r") as f:
+        data = json.load(f)
+    return set(data.get("uids", []))
+
+
+def save_processed_uids(filepath: Path, uids: set) -> None:
+    """Persist the full set of processed UIDs to JSON file."""
+    with open(filepath, "w") as f:
+        json.dump({"uids": sorted(uids)}, f, indent=2)

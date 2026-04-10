@@ -42,3 +42,16 @@ def test_save_attachment_writes_file():
         save_attachment(folder, "resume.pdf", b"%PDF-content")
         assert (folder / "resume.pdf").exists()
         assert (folder / "resume.pdf").read_bytes() == b"%PDF-content"
+
+def test_processed_uids_roundtrip():
+    import tempfile
+    from parse_emails import load_processed_uids, save_processed_uids
+    with tempfile.TemporaryDirectory() as tmpdir:
+        path = Path(tmpdir) / "processed.json"
+        save_processed_uids(path, {101, 202, 303})
+        loaded = load_processed_uids(path)
+        assert loaded == {101, 202, 303}
+
+def test_processed_uids_missing_file():
+    from parse_emails import load_processed_uids
+    assert load_processed_uids(Path("/tmp/nonexistent_abc123.json")) == set()
