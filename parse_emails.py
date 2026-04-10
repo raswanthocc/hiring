@@ -80,3 +80,28 @@ def score_candidate(body: str) -> dict:
 
     total = min(total, 100)
     return {"total": total, "signals": signals}
+
+
+def sanitize_name(name: str) -> str:
+    """Remove filesystem-unsafe characters from a name."""
+    return re.sub(r'[<>:"/\\|?*]', '', name).strip()
+
+
+def create_candidate_folder(base_dir: Path, name: str) -> Path:
+    """Create and return the candidate's folder. No-op if it already exists."""
+    folder = base_dir / sanitize_name(name)
+    folder.mkdir(exist_ok=True)
+    return folder
+
+
+def save_email_body(folder: Path, body: str) -> None:
+    """Save email body to email_body.txt. Does not overwrite if file exists."""
+    target = folder / "email_body.txt"
+    if not target.exists():
+        target.write_text(body, encoding="utf-8")
+
+
+def save_attachment(folder: Path, filename: str, data: bytes) -> None:
+    """Save an attachment to the candidate folder."""
+    target = folder / filename
+    target.write_bytes(data)
