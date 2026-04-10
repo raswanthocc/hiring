@@ -37,3 +37,10 @@ def test_score_max_100():
 def test_signals_listed():
     result = score_candidate("I use Claude and Python for my RAG pipeline.")
     assert len(result["signals"]) > 0
+
+def test_github_copilot_scores_once():
+    result = score_candidate("I use GitHub Copilot in my workflow.")
+    # Should match Claude/Codex usage (15pts) + Quality of AI usage note (5pts via "workflow")
+    # Should NOT double-count into ChatGPT category
+    assert "Claude/Codex usage" in result["signals"]
+    assert "ChatGPT/general AI tool usage" not in result["signals"]

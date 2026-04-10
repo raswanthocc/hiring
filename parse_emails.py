@@ -50,7 +50,7 @@ SCORING_RUBRIC = [
     {
         "name": "ChatGPT/general AI tool usage",
         "weight": 5,
-        "keywords": ["chatgpt", "chat gpt", "gpt-4", "gpt4", "bard", "copilot"],
+        "keywords": ["chatgpt", "chat gpt", "gpt-4", "gpt4", "bard"],
     },
     {
         "name": "Projects built and shipped",
