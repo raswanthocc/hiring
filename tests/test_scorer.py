@@ -1,2 +1,39 @@
-# tests/test_scorer.py
-# Scorer tests — to be filled in Task 2
+import sys
+sys.path.insert(0, str(__file__).rsplit("/tests", 1)[0])
+
+from parse_emails import score_candidate
+
+def test_score_empty_body():
+    result = score_candidate("")
+    assert result["total"] == 0
+    assert isinstance(result["signals"], list)
+
+def test_score_python():
+    result = score_candidate("I have strong Python and JavaScript skills.")
+    assert result["total"] >= 15
+
+def test_score_claude_codex():
+    result = score_candidate("I use Claude and Codex daily in my workflow.")
+    assert result["total"] >= 15
+
+def test_score_chatgpt_less_than_claude():
+    claude_score = score_candidate("I use Claude for all my AI work.")["total"]
+    chatgpt_score = score_candidate("I use ChatGPT for all my AI work.")["total"]
+    assert claude_score > chatgpt_score
+
+def test_score_domain_relevance():
+    result = score_candidate("I built a RAG pipeline for document parsing and voice orchestration.")
+    assert result["total"] >= 30
+
+def test_score_max_100():
+    body = """
+    I use Claude, Codex, Python, JavaScript, React, LangChain, OpenAI API, Gemini API,
+    RAG pipelines, document parsing, audio analysis, video analysis, voice chat orchestration,
+    LLMs, embeddings, deployed projects on GitHub, built and shipped multiple AI products.
+    """
+    result = score_candidate(body)
+    assert result["total"] <= 100
+
+def test_signals_listed():
+    result = score_candidate("I use Claude and Python for my RAG pipeline.")
+    assert len(result["signals"]) > 0
