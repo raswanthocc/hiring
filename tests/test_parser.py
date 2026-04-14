@@ -4,7 +4,7 @@ import tempfile
 from pathlib import Path
 sys.path.insert(0, str(__file__).rsplit("/tests", 1)[0])
 
-from parse_emails import sanitize_name, save_email_body, save_attachment
+from parse_emails import sanitize_name, save_email_body, save_attachment, subject_matches_filter
 
 def test_sanitize_name_basic():
     assert sanitize_name("John Doe") == "John Doe"
@@ -55,3 +55,10 @@ def test_processed_uids_roundtrip():
 def test_processed_uids_missing_file():
     from parse_emails import load_processed_uids
     assert load_processed_uids(Path("/tmp/nonexistent_abc123.json")) == set()
+
+
+def test_subject_matches_filter_keywords():
+    assert subject_matches_filter("AI Engineering Intern")
+    assert subject_matches_filter("Application for AI Engineeting Role")
+    assert subject_matches_filter("Intern application")
+    assert not subject_matches_filter("Invoice for March")

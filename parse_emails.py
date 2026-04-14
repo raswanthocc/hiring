@@ -13,7 +13,12 @@ load_dotenv()
 BASE_DIR = Path(__file__).parent
 PROCESSED_FILE = BASE_DIR / "processed.json"
 PRIORITY_FILE = BASE_DIR / "priority.md"
-SUBJECT_FILTER = "AI Engineering Intern"
+SUBJECT_KEYWORDS = [
+    "ai engineering intern",
+    "intern",
+    "application for ai engineering",
+    "application for ai engineeting",
+]
 GMAIL_IMAP = "imap.gmail.com"
 
 SCORING_RUBRIC = [
@@ -198,29 +203,64 @@ def extract_parts(raw_message: bytes) -> tuple:
     return body.strip(), attachments
 
 
+def subject_matches_filter(subject: str) -> bool:
+    """Return True when subject contains any accepted keyword/phrase."""
+    normalized = (subject or "").strip().lower()
+    return any(keyword in normalized for keyword in SUBJECT_KEYWORDS)
+
+
 def fetch_new_emails(gmail_user: str, app_password: str, processed_uids: set) -> list:
     """
-    Connect to Gmail IMAP, fetch emails with subject SUBJECT_FILTER
+    Connect to Gmail IMAP, fetch emails and keep only those matching subject keywords
     that haven't been processed yet.
     Returns list of dicts: {uid, sender_name, sender_email, body, attachments}
     """
     results = []
 
+    print(f"Connecting to {GMAIL_IMAP} as {gmail_user}...")
     with imapclient.IMAPClient(GMAIL_IMAP, ssl=True) as client:
         client.login(gmail_user, app_password)
+        print("Login successful.")
         client.select_folder("INBOX", readonly=True)
+        print("INBOX selected.")
 
-        uids = client.search(["SUBJECT", SUBJECT_FILTER])
+        uids = client.search(["ALL"])
+        print(f"Total emails in INBOX: {len(uids)}")
 
         new_uids = [uid for uid in uids if uid not in processed_uids]
+        print(f"New (unprocessed) emails: {len(new_uids)}")
         if not new_uids:
             return results
 
-        messages = client.fetch(new_uids, ["RFC822", "ENVELOPE"])
+        # Fetch only headers first to filter by subject before downloading bodies
+        print("Fetching email envelopes (headers)...")
+        envelopes = client.fetch(new_uids, ["ENVELOPE"])
+        matching_uids = []
+        uid_subjects = {}
+        for uid, data in envelopes.items():
+            envelope = data[b"ENVELOPE"]
+            subject_raw = envelope.subject
+            if isinstance(subject_raw, bytes):
+                subject = subject_raw.decode(errors="replace")
+            elif subject_raw is None:
+                subject = ""
+            else:
+                subject = str(subject_raw)
+            if subject_matches_filter(subject):
+                matching_uids.append(uid)
+                uid_subjects[uid] = (subject, envelope)
+
+        print(f"Emails matching subject filter: {len(matching_uids)}")
+        if not matching_uids:
+            return results
+
+        # Now fetch full bodies only for matching emails
+        print(f"Fetching full bodies for {len(matching_uids)} matching email(s)...")
+        messages = client.fetch(matching_uids, ["RFC822"])
 
         for uid, data in messages.items():
             raw = data[b"RFC822"]
-            envelope = data[b"ENVELOPE"]
+            envelope = uid_subjects[uid][1]
 
             # Extract sender name and email
             if envelope.from_:
