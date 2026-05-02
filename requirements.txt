@@ -1,0 +1,11 @@
+python-dotenv==1.2.1
+IMAPClient==3.1.0
+pypdf==5.4.0
+python-docx==1.1.2
+PySide6==6.9.1
+pytest==8.4.2
+spacy==3.8.3
+en-core-web-sm @ https://github.com/explosion/spacy-models/releases/download/en_core_web_sm-3.8.0/en_core_web_sm-3.8.0-py3-none-any.whl
+firebase-admin==6.6.0
+google-cloud-firestore==2.19.0
+grpcio==1.68.1

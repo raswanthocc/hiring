@@ -3,3 +3,8 @@ processed.json
 __pycache__/
 *.pyc
 .pytest_cache/
+serviceAccountKey.json
+
+build/
+dist/
+.DS_Store
